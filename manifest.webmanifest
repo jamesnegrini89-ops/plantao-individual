@@ -1,0 +1,17 @@
+{
+  "id":"./",
+  "name":"Plantão • Relatórios de serviço",
+  "short_name":"Plantão",
+  "description":"Relatórios de serviço, guarnições, visitas e término do turno.",
+  "scope":"./",
+  "start_url":"./",
+  "lang":"pt-BR",
+  "display":"standalone",
+  "background_color":"#0c1510",
+  "theme_color":"#0b1712",
+  "icons":[
+    {"src":"icon-192.png","sizes":"192x192","type":"image/png","purpose":"any"},
+    {"src":"icon-512.png","sizes":"512x512","type":"image/png","purpose":"any"},
+    {"src":"icon-512.png","sizes":"512x512","type":"image/png","purpose":"maskable"}
+  ]
+}

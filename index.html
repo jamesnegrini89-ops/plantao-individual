@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b1712">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; form-action 'none'; object-src 'none'; base-uri 'none'">
+<title>Plantão 2.0 • Relatório de serviço</title>
+<link rel="manifest" href="./manifest.webmanifest" crossorigin="use-credentials">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Plantão">
+<script src="install.js" defer></script>
+<link rel="stylesheet" href="style.css">
+<script src="parser.js" defer></script>
+<script src="app.js" defer></script>
+<script src="orders.js" defer></script>
+</head>
+<body>
+<header><div class="wrap">
+<div class="brand"><svg viewBox="0 0 36 36" aria-hidden="true"><path d="M17 3 4 8v9c0 7 6 13 13 16 7-3 13-9 13-16V8Z"/><path d="m11 15 6-4 6 4m-12 6 6-4 6 4" stroke-width="2.6"/></svg>Plantão<small>2.0 · Uso individual</small></div>
+<button class="privacy" id="shareLink"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2m3 6a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2"/></svg>Compartilhar app</button>
+</div></header>
+<div class="wrap">
+<button id="modeSwitch" aria-pressed="false"><i data-icon="file"></i><span id="modeLabel">Término do serviço</span></button>
+<details id="shortcut"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg><span><span id="installTitle">Instalar Plantão</span><small id="installHint">No celular ou no computador</small></span><i data-icon="down"></i></summary>
+<div id="installPanel">
+<button id="installNow" class="primary" hidden>Instalar aplicativo</button>
+<div id="installHelp">
+<p><strong>Android</strong> · No Chrome, abra o menu ⋮, toque em <b>Adicionar à tela inicial</b> e escolha <b>Instalar</b> quando disponível.</p>
+<p><strong>PC</strong> · Abra no Chrome ou Edge e clique no ícone de instalação da barra de endereços ou em <b>Instalar</b> no menu do navegador.</p>
+<p id="standaloneHint">Abra o link direto no navegador, fora da prévia. Não exige conta.</p></div>
+<div id="offlinePanel"><strong>Uso offline</strong>
+<p id="offlineInfo" role="status">Verificando o suporte deste navegador…</p>
+<button id="offlineToggle" type="button" class="secondary" hidden>Ativar uso offline</button>
+<p>Use somente em aparelho de confiança. Os arquivos de leitura de PDF também ficarão disponíveis offline. Os relatórios ficam neste aparelho.</p>
+</div></div></details>
+<div class="title"><div><h1>Relatório de serviço</h1><p>Preencha os dados do turno e confira o histórico.</p></div>
+<div class="actions"><button id="history" class="secondary"><i data-icon="folder"></i>Histórico</button><button id="example" class="secondary"><i data-icon="file"></i>Usar exemplo</button><button id="clear"><i data-icon="reset"></i>Limpar</button></div>
+</div>
+<div class="reuseBox"><button id="jump" type="button" class="secondary">Ver prévia</button><button type="button" class="secondary" id="reuse"><i data-icon="people"></i>Novo com os mesmos dados</button></div>
+<div id="localBar"><span id="saveState" role="status">Rascunho automático neste navegador</span><button class="link" id="dataSettings">Dados e backup</button></div>
+<main>
+<form id="form" class="card" autocomplete="off">
+<section class="group"><h2><i data-icon="file"></i>Ordem de serviço e operação</h2>
+<div class="command"><button class="primary" type="button" id="importOS"><i data-icon="file"></i>Importar PDF</button><button type="button" id="catalogOpen"><i data-icon="folder"></i>Minhas ordens</button></div>
+<p class="hint" id="osHelp">A leitura é local. Revise os campos antes de salvar.</p>
+<div class="field choose"><label for="order">Operação ou número da OS</label>
+<div class="chooseBox"><input id="order" role="combobox" aria-controls="choices" aria-expanded="false"  placeholder="Nome da operação ou número" required><button type="button" id="toggle" aria-label="Ver ordens de serviço"><i data-icon="down"></i></button></div>
+<div hidden id="choices" role="listbox"><div id="catalog"></div><button type="button" id="other" role="option">Outra ordem de serviço</button></div></div>
+<div id="summary" hidden><strong></strong><span></span></div>
+<p class="warn" id="expired" hidden></p>
+<details id="moreOrders" hidden><summary>Incluir outras ordens no relatório</summary><div id="also"></div></details>
+<div class="field unitBox"><label for="unit">Unidade no cabeçalho</label><input id="unit" placeholder="Nome da unidade" maxlength="150"></div>
+<details id="fixed"><summary>Dados do modelo</summary><div class="grid">
+<div class="field"><label for="model">Modelo de histórico</label><select id="model"><option value="default">Padrão da guarnição</option><option value="custom">Personalizar texto inicial</option></select></div>
+<div id="customText" class="field" hidden><label for="opening">Abertura antes das ações realizadas</label><textarea id="opening" rows="4" maxlength="1200">A guarnição, composta por {guarnição}, em cumprimento {ordens}, realizou ações de policiamento ostensivo</textarea><p class="hint">Mantenha {guarnição} e {ordens} para inserir os dados do turno.</p></div>
+<button class="secondary" type="button" id="saveTemplate">Salvar modelo e unidade</button>
+<div id="knownInfo" class="field"><label for="osFact">Fato</label><input id="osFact" readonly><label for="osNumber">Nº da ordem de serviço</label><input id="osNumber" readonly><label for="osName">Operação</label><input id="osName" readonly><label for="osGoal">Objetivo</label><textarea id="osGoal" rows="4" readonly></textarea></div></div></details>
+<div id="manual" hidden class="grid">
+<div class="field"><label for="os">Número completo da OS</label><input id="os" required></div>
+<div class="field"><label for="fact">Fato</label><input id="fact" required placeholder="Título para o cabeçalho"></div>
+<div class="field"><label for="goal">Finalidade após “com o intuito de”</label><textarea rows="2" id="goal" required placeholder="Descreva a finalidade conforme a OS"></textarea></div>
+</div>
+<h3>Ações de policiamento ostensivo</h3>
+<p class="hint">Marque somente as ações realizadas.</p>
+<div id="checks"></div>
+<div class="custom"><input id="more" aria-label="Outra ação" placeholder="Outra ação" maxlength="100"><button type="button" id="addAct" class="secondary">Adicionar</button></div>
+<div id="extras"></div></section>
+<section class="group"><h2><i data-icon="clock"></i>Data e turno</h2>
+<div class="field"><label for="date">Data de início</label><input type="date" id="date" required></div>
+<div class="row"><h3>Turnos</h3><button id="unselect" type="button" class="link">Desmarcar</button></div>
+<div id="shifts" role="group" aria-label="Escolha um turno ou uma dupla"></div>
+<p class="hint shiftHint">Duplas permitidas — 2º + 3º, 3º + 4º e 4º + 1º.</p>
+<div class="grid">
+<div class="field half"><label for="start">Hora de início</label><input type="text" inputmode="numeric" maxlength="5" placeholder="hh:mm" id="start" required></div>
+<div class="field half"><label for="end">Hora de término</label><input type="text" inputmode="numeric" maxlength="5" placeholder="hh:mm" id="end" required></div>
+<p id="spanInfo" aria-live="polite"></p>
+<p class="warn" id="warning" hidden>Confira o período da OS.</p>
+</div></section>
+<section class="group"><h2><i data-icon="people"></i>Local, VTR e guarnição</h2>
+<div class="field"><label for="place">Locais, um por linha</label><textarea rows="2" id="place" placeholder="Rua, número ou referência" required></textarea><div id="placeHits" hidden></div></div>
+<div class="field vtr"><label for="vtr">VTR</label><input id="vtr" placeholder="Número da viatura" required></div>
+<h3>Guarnição</h3>
+<div id="crew"></div><p class="warn" hidden id="duplicate">Há nomes repetidos na guarnição. Confira antes de copiar.</p>
+<button type="button" class="link" id="add"><i data-icon="plus"></i>Adicionar policial</button></section>
+<section class="group"><h2><i data-icon="list"></i>Quantitativos</h2>
+<h3>Visitas comunitárias</h3>
+<div class="grid" id="visitsGroup"></div>
+<h3>Barreiras e abordagens</h3>
+<div class="grid" id="stopsGroup"></div>
+<h3>Visitas comerciais</h3>
+<div class="grid" id="shopsGroup"></div>
+<div class="sum"><span>Total de pessoas<small>Visitas comunitárias + abordagens + visitas comerciais</small></span><strong id="peopleSum" aria-live="polite"></strong></div>
+<p class="hint bottom">Informe 0 quando não houver registro. A soma não desconta pessoas repetidas.</p>
+</section>
+<section class="group"><h2><i data-icon="folder"></i>BAs, BOCOP e observação</h2>
+<div class="grid"><div class="field half"><label for="ba">BAs</label><input id="ba" placeholder="Números com /"></div><div class="field half"><label for="bocop">BOCOP</label><input id="bocop" placeholder="Opcional"></div>
+<div class="field"><label for="note">Observação no histórico (opcional)</label><textarea id="note" rows="3"></textarea></div>
+<div class="field"><label for="footer">Rodapé</label><input id="footer" placeholder="Opcional"></div></div>
+</section>
+</form>
+<form id="closing" class="card" hidden autocomplete="off">
+<section class="group">
+<h2><i data-icon="file"></i>Dados de encerramento</h2>
+<div class="grid">
+<div class="field"><label for="endUnit">Unidade</label><input id="endUnit" placeholder="Nome da unidade"></div><div class="field"><label for="endVtr">Viatura</label><input id="endVtr" placeholder="Prefixo" inputmode="numeric"></div>
+<div class="field half" id="kmBefore"><label for="initialKm">Km inicial</label><input id="initialKm" inputmode="numeric" maxlength="8" placeholder="Hodômetro inicial"></div>
+<div class="field half"><label for="finalKm">Km final</label><input id="finalKm" inputmode="numeric" maxlength="8" placeholder="Hodômetro final"></div>
+<div class="field"><label for="distance">Km rodados</label><input id="distance" inputmode="numeric" maxlength="8" placeholder="Quilometragem do serviço"></div>
+<label class="manual"><input type="checkbox" id="manualKm">Digitar os km rodados manualmente</label>
+<p id="kmError" class="warn" hidden>O km final é menor que o km inicial. Confira os valores.</p>
+<div class="field"><label for="endBa">Números dos BAs</label><input id="endBa" placeholder="Ex. 0001/0002"></div>
+</div>
+<p class="hint bottom">Separe os números por barra, espaço ou vírgula. O relatório já inclui o prefixo BA.</p>
+<button id="useShift" type="button" class="link">Usar VTR e BAs do relatório de serviço</button>
+</section>
+</form>
+<aside class="card preview" id="preview">
+<div class="previewHead"><h2>Prévia do relatório</h2><div class="status" id="status">Rascunho</div></div>
+<div class="sheet" tabindex="0" aria-label="Texto do relatório"><div id="report"></div></div>
+<div class="actions"><button class="primary" id="copy"><i data-icon="copy"></i>Copiar texto</button><button id="share"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16a9 9 0 1 1 4 4l-5 1zM9 8c-1 3 3 7 6 7l1-1-2-1-1 1-3-3 1-1-1-2z"/></svg>WhatsApp</button><button class="secondary" id="print"><i data-icon="print"></i>Imprimir / PDF</button></div>
+<div id="sentBar" hidden><span id="sentState"></span><button id="markSent" class="link">Marcar como enviado</button></div><div class="tip"><i data-icon="info"></i><span>Ao copiar, imprimir ou compartilhar, o relatório entra no histórico deste navegador. Confirme o envio após voltar do WhatsApp.</span></div>
+</aside>
+</main>
+</div>
+<div class="mobile"><button id="quickCopy" class="primary"><i data-icon="copy"></i>Copiar</button><button id="quickShare">WhatsApp</button></div>
+<datalist id="places"></datalist><datalist id="officers"></datalist>
+<dialog id="osList" class="wide">
+<div class="row"><h2>Minhas ordens</h2><button class="secondary" id="closeList">Fechar</button></div>
+<p class="hint">As ordens são guardadas neste navegador. Só as vigentes aparecem para novos relatórios.</p>
+<div class="command"><button class="primary" id="listImport">Importar PDF</button><button class="secondary" id="newOS">Cadastrar manualmente</button></div>
+<div id="filters"><button data-tab="active">Vigentes</button><button data-tab="next">Futuras</button><button data-tab="past">Encerradas</button></div>
+<div id="myOrders"></div></dialog>
+<dialog id="osEdit" class="wide">
+<div class="row"><h2 id="editTitle">Cadastrar ordem</h2><button id="closeEdit" class="secondary">Cancelar</button></div>
+<div id="pdfBox">
+<label for="pdfFile">Selecione um PDF do aparelho</label>
+<input id="pdfFile" type="file" accept="application/pdf,.pdf">
+<p class="hint">A leitura acontece no aparelho. Nenhuma página do PDF é enviada ou guardada no histórico.</p>
+<p id="progress" role="status"></p>
+<details id="extract"><summary>Consultar texto extraído</summary><textarea rows="6" id="raw" aria-label="Texto da ordem" readonly></textarea></details>
+</div>
+<form id="editForm" autocomplete="off"><div class="grid">
+<div class="field"><label for="editNumber">Número completo da OS</label><input required id="editNumber" maxlength="140"></div>
+<div class="field"><label for="editName">Nome da operação</label><input required id="editName" maxlength="180"></div>
+<div class="field half"><label for="editFrom">Início da vigência</label><input type="date" required id="editFrom"></div>
+<div class="field half"><label for="editUntil">Último dia</label><input type="date" required id="editUntil"></div>
+<div class="field"><label for="editFact">Fato no cabeçalho</label><input required id="editFact" maxlength="240"></div>
+<div class="field"><label for="editGoal">Objetivo após “com o intuito de”</label><textarea id="editGoal" rows="4" required maxlength="1400" placeholder="Ex. reforçar o policiamento na área indicada"></textarea></div>
+</div>
+<label class="manual"><input id="checkedOS" type="checkbox" required>Conferi o número, a vigência e o texto com a ordem original.</label>
+<p role="alert" class="danger" id="editError"></p>
+<button class="primary" id="saveOrder">Salvar ordem</button></form></dialog>
+<dialog id="sharing"><h2>Compartilhar aplicativo</h2>
+<p>Envie apenas o endereço do Plantão. Seus relatórios, ordens de serviço e dados pessoais ficam neste navegador.</p>
+<input id="siteUrl" readonly aria-label="Endereço do aplicativo">
+<div class="command"><button id="sendLink" class="primary">Compartilhar link</button><button id="copyLink">Copiar link</button><button id="closeSharing">Fechar</button></div>
+<p role="status" class="hint" id="linkMessage"></p></dialog>
+<dialog id="backupBox"><h2>Backup protegido</h2>
+<p class="hint">Inclui modelos, ordens, rascunhos e histórico deste navegador. Guarde o arquivo em local autorizado. Você precisará da mesma senha para restaurá-lo.</p>
+<label for="pass">Senha do backup (mínimo de 10 caracteres)</label>
+<input type="password" id="pass" autocomplete="off">
+<div class="command"><button class="primary" id="exportData">Baixar backup</button></div>
+<label for="restoreFile">Restaurar um arquivo do Plantão 2.0</label><input type="file" id="restoreFile" accept=".json,application/json">
+<p class="hint" role="status" id="backupInfo"></p>
+<div class="command"><button id="importData">Restaurar backup</button><button id="backupClose">Fechar</button></div></dialog>
+<dialog id="library"><div class="row"><h2>Histórico</h2><button class="secondary" id="closeHistory">Fechar</button></div>
+<p class="hint">Somente neste navegador. Marque como enviado depois de confirmar o envio no WhatsApp.</p>
+<div id="records"></div></dialog>
+<dialog id="settings"><h2>Dados deste navegador</h2><div class="command"><button id="backup" class="primary">Exportar ou restaurar backup</button></div>
+<p>O PDF é processado em memória. Relatórios, dados das ordens, locais e nomes ficam salvos sem criptografia neste perfil do navegador. Outros sites sob a mesma origem podem ter acesso a esse armazenamento. Outras pessoas com acesso a este perfil podem vê-los. Use um aparelho autorizado.</p>
+<p>Limpar os dados do site apaga essas informações. Não há sincronização. Use o backup protegido para trocar de aparelho. Ao compartilhar relatórios por um link do WhatsApp, o conteúdo pode aparecer no histórico de navegação. Prefira o compartilhamento nativo.</p>
+<div class="actions"><button id="erase" class="danger">Apagar dados locais</button><button id="done" class="secondary">Fechar</button></div></dialog>
+<dialog id="check"><h2>Conferir relatório</h2><ul id="issues"></ul><p class="hint" id="advice"></p>
+<div id="shareChoices" hidden>
+<a id="openWhats" class="waAction" rel="noopener noreferrer" referrerpolicy="no-referrer">Abrir WhatsApp</a>
+<button type="button" id="nativeShare" class="secondary" hidden>Compartilhar pelo aparelho</button>
+<a id="openWhatsWeb" class="waAction alt" rel="noopener noreferrer" target="_blank" referrerpolicy="no-referrer">Usar WhatsApp Web</a>
+<button type="button" id="copyShare" class="secondary">Copiar relatório</button>
+<p id="shareHint" role="status"></p>
+</div><div class="actions"><button id="revise">Voltar</button><button id="proceed" class="primary"></button></div></dialog>
+<dialog id="confirm"><h2 id="question"></h2><p>Os dados preenchidos serão substituídos.</p><div class="actions"><button id="cancel">Cancelar</button><button id="accept" class="primary">Continuar</button></div></dialog>
+<dialog id="fallback"><h2>Copiar manualmente</h2><p>Selecione e copie o texto abaixo.</p><textarea id="plain" aria-label="Relatório para copiar" rows="10" readonly></textarea><button class="secondary" id="close">Fechar</button></dialog>
+<div role="status" id="toast" hidden></div>
+</body></html>
