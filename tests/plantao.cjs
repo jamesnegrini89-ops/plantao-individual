@@ -103,7 +103,7 @@ for(const icon of manifest.icons){
  const sw=vm.createContext({
   URL,self:{registration:{scope:root},addEventListener:(k,f)=>handlers[k]=f},
   caches:{open:async()=>({match:async url=>bank.get(url),put:async(url,res)=>bank.set(url,res)}),has:async()=>bank.size>0},
-  fetch:async url=>new Response(fs.readFileSync(''+(url.slice(root.length)||'index.html')),{headers:{'Content-Type':resources.get(url.slice(root.length))||'text/javascript'}})
+  fetch:async url=>new Response(fs.readFileSync(''+(url.slice(root.length).split('?')[0]||'index.html')),{headers:{'Content-Type':resources.get(url.slice(root.length))||'text/javascript'}})
  });
  vm.runInContext(fs.readFileSync('sw.js','utf8'),sw);
  await sw.prepare();assert.equal(bank.size,16);
@@ -118,4 +118,30 @@ for(const icon of manifest.icons){
  sw.fetch=async()=>new Response('login',{status:401});
  assert.equal((await request('')).status,401);
  console.log('OK — totais, contatos comerciais, links, compartilhamento simulado, ícones e cache offline.');
+})().catch(e=>{console.error(e);process.exitCode=1});
+
+const orderSrc=fs.readFileSync('orders.js','utf8');
+const presetSrc=orderSrc.slice(orderSrc.indexOf('const sealedOrder='),orderSrc.indexOf('function activationResult'));
+const decoder=orderSrc.slice(orderSrc.indexOf('function decode64('),orderSrc.indexOf('async function backupKey'));
+const samplePreset={os:'888/TESTE/2026',name:'Operação Teste',from:'2026-11-01',until:'2026-12-31',fact:'TESTE',goal:'conferir os campos'};
+const orderRuntime={crypto:require('node:crypto').webcrypto,TextDecoder,atob,orders:[],canSave:true,normalize:s=>s.toLowerCase().replace(/\s/g,''),persist(){}};
+vm.createContext(orderRuntime);
+vm.runInContext(decoder+presetSrc,orderRuntime);
+const item=orderRuntime.addPreset(samplePreset);
+assert(item.added);
+item.order.goal='Alterado';
+assert(!orderRuntime.addPreset({...samplePreset,os:'888 / TESTE / 2026'}).added);
+assert.equal(orderRuntime.orders.length,1);
+assert.equal(orderRuntime.orders[0].goal,'Alterado');
+orderRuntime.canSave=false;
+assert.throws(()=>orderRuntime.addPreset({...samplePreset,os:'777/TESTE'}));
+assert.equal(orderRuntime.orders.length,1);
+(async()=>{
+ const {randomBytes,createCipheriv}=require('node:crypto');
+ const key=randomBytes(32),iv=randomBytes(12),cipher=createCipheriv('aes-256-gcm',key,iv);
+ const box=Buffer.concat([iv,cipher.update(JSON.stringify(samplePreset)),cipher.final(),cipher.getAuthTag()]).toString('base64');
+ assert.equal((await orderRuntime.unlockPreset(key.toString('hex'),box)).os,samplePreset.os);
+ await assert.rejects(orderRuntime.unlockPreset('0'.repeat(64),box));
+ await assert.rejects(orderRuntime.unlockPreset('incompleto',box));
+ console.log('OK — ativação, duplicidade, falha de gravação e links inválidos.');
 })().catch(e=>{console.error(e);process.exitCode=1});

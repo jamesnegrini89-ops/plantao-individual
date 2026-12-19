@@ -3,7 +3,7 @@
 const ROOT=new URL(self.registration.scope);
 const CACHE='plantao-shell-v1-'+ROOT.pathname;
 const FILES=new Map([
- ['','text/html'],['app.js','javascript'],['orders.js','javascript'],['parser.js','javascript'],
+ ['','text/html'],['app.js','javascript'],['orders.js?v=21','javascript'],['parser.js','javascript'],
  ['vendor/pdf.min.mjs','javascript'],['vendor/pdf.worker.min.mjs','javascript'],
  ['vendor/tesseract.min.js','javascript'],['vendor/worker.min.js','javascript'],
  ['vendor/tesseract-core-lstm.js','javascript'],['vendor/tesseract-core-lstm.wasm','binary'],['vendor/por.traineddata.gz','binary'],['style.css','text/css'],['install.js','javascript'],
@@ -35,7 +35,7 @@ self.addEventListener('message',event=>{
 });
 self.addEventListener('fetch',event=>{
  const req=event.request,u=new URL(req.url);
- if(req.method!=='GET'||u.origin!==ROOT.origin||u.search)return;
+ if(req.method!=='GET'||u.origin!==ROOT.origin||(u.search&&!FILES.has(u.href)))return;
  const key=u.href===new URL('index.html',ROOT).href?ROOT.href:u.href;
  if(!FILES.has(key))return;
  event.respondWith((async()=>{

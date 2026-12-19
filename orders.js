@@ -213,4 +213,55 @@ $('importData').onclick=()=>withPassword(async pwd=>{
  catch{$('backupInfo').textContent='Sem espaço para restaurar. Os dados locais foram mantidos.'}
  },'Serão carregadas '+saved.orders.length+' ordens e '+saved.reports.length+' entradas de histórico. Isso substituirá os dados atuais deste navegador. Salve antes um backup se quiser mantê-los.');
 });
+// A chave está apenas no fragmento do link de ativação. Nenhum PDF é distribuído.
+const sealedOrder='V0YGkS1+o+dVuc8ivtQyoceIj0mLDqK3XBAyuSKqbiknWu9sQ6aXTiDsiNNuznRcHsG6gqkaMAd+9/3BJ1tkuQvsFIYX1hCipqVIggWRO5uv8UCI7BJSZPV11xDb9oqvA7g2+JdbYJrgHAmCLuNqZYLd77qHa73+328l8m1LxbunyKzxsqeJV0vmBZPQZfXiTYVHAIYty60gb0pdvH6EB1Pk0QqBBhbp1sCm3RIegYxo4uiL1KkaFNl9Qk2vx+S0vkjztF9a0Ad3huazHseFvq5E3/isSfkXCucG8ASIZ4oNIouops1NgT2DX7+tSZTqEciqH8Am3J2fD3e0ZSlChc4KCDLYANTfFbUJ15i8ZON+B/IN7l6rehmBwzDyqMqMWnxav+SEowhq00K4n/HSaIVHkNKnr/Gj2zttVqEp5arF7MWhTMf66Lyl1QngtDxWXL3GJ7PPfT9qb3zLJ0Je';
+async function unlockPreset(token,box=sealedOrder){
+ if(!/^[a-f0-9]{64}$/.test(token))throw Error('Link');
+ const key=await crypto.subtle.importKey('raw',Uint8Array.from(token.match(/../g),v=>parseInt(v,16)),'AES-GCM',false,['decrypt']);
+ const bytes=decode64(box);
+ const data=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12)},key,bytes.slice(12));
+ return JSON.parse(new TextDecoder().decode(data));
+}
+function addPreset(preset){
+ const existing=orders.find(o=>normalize(o.os)===normalize(preset.os));
+ if(existing)return {order:existing,added:false};
+ const order={...preset,id:crypto.randomUUID()};
+ orders.push(order);
+ persist();
+ if(!canSave){orders.pop();throw Error('storage')}
+ return {order,added:true};
+}
+function activationResult(title,message){
+ $('activationTitle').textContent=title;
+ $('activationText').textContent=message;
+ if(!$('activation').open)$('activation').showModal();
+}
+async function activateLink(){
+ if(!location.hash.startsWith('#ativar='))return;
+ const token=location.hash.slice(8);
+ history.replaceState(null,'',location.pathname);
+ let preset;
+ try{preset=await unlockPreset(token)}
+ catch{return activationResult('Link de ativação inválido','Abra novamente o link completo no navegador. Nenhuma ordem foi adicionada.')}
+ let result;
+ try{result=addPreset(preset)}
+ catch{return activationResult('Não foi possível salvar','Confira o espaço e a permissão de armazenamento deste navegador. Depois abra o link novamente.')}
+ const {order,added}=result;
+ const state=statusOf(order);
+ tabFilter=state;
+ showOrders();
+ let detail=order.name+' · OS nº '+order.os+' · '+brDate(order.from)+' a '+brDate(order.until)+'. ';
+ if(state==='active'&&!dirty&&!closingMode&&!val('order')){
+ $('order').value=displayOrder(order);choose(false);render();
+ detail+='Selecionada para este relatório. Confira os dados antes de copiar.';
+ }else{
+ detail+='Disponível em Minhas ordens → '+({active:'Vigentes',next:'Futuras',past:'Encerradas'})[state]+'.';
+ if(dirty||closingMode)detail+=' O rascunho foi mantido.';
+ }
+ if($('osList').open)listOrders();
+ activationResult(added?'Ordem salva neste navegador':'Ordem já cadastrada',detail);
+}
+$('activationClose').onclick=()=>$('activation').close();
+window.addEventListener('hashchange',activateLink);
 startApp();
+activateLink();
